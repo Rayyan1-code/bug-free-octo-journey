@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Full Drum Set with a Boy Drummer</title>
+  <style>
+    :root {
+      --bg: #0c1018;
+      --panel: #151b27;
+      --stage: #1a2232;
+      --brass: #eab308;
+      --brass-bright: #fde047;
+      --shell: #dc2626;
+      --shell-dark: #7f1d1d;
+      --skin: #f1c29b;
+      --skin-shadow: #d89b6c;
+      --hair: #1e293b;
+      --shirt: #2563eb;
+      --shirt-dark: #1d4ed8;
+      --pause: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1e293b, var(--bg));
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 15px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #startBtn {
+      background: #22c55e;
+      color: #052e16;
+    }
+
+    #pauseBtn {
+      background: var(--pause);
+      color: #1f1300;
+    }
+
+    .status-pill {
+      background: rgba(255, 255, 255, 0.07);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .status-pill.paused {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+    }
+
+    .stage-card {
+      width: 100%;
+      max-width: 920px;
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .score-box {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    /* Beat lane */
+    .track {
+      position: relative;
+      height: 130px;
+      background: #090d14;
+      border-radius: 12px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .lane {
+      position: relative;
+      border-right: 1px dashed rgba(255, 255, 255, 0.08);
+    }
+
+    .lane:last-child { border-right: none; }
+
+    .hit-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 18px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.35);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .note {
+      position: absolute;
+      left: 16%;
+      width: 68%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .feedback {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .pause-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 20, 0.82);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #fcd34d;
+      z-index: 10;
+    }
+
+    .track.is-paused .pause-overlay {
+      display: flex;
+    }
+
+    /* Scene: Boy + Full Drum Set */
+    .scene {
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #263349, var(--stage));
+      border-radius: 16px;
+      padding: 18px 14px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Boy Drummer Character */
+    .boy {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.08s ease;
+    }
+
+    .boy.groove {
+      transform: translateY(-4px) rotate(-1.5deg);
+    }
+
+    .boy.groove-right {
+      transform: translateY(-4px) rotate(1.5deg);
+    }
+
+    .boy-head {
+      position: relative;
+      width: 64px;
+      height: 68px;
+      background: var(--skin);
+      border-radius: 30px 30px 26px 26px;
+      border: 2px solid rgba(0, 0, 0, 0.25);
+      box-shadow: inset -5px -4px 10px var(--skin-shadow);
+      z-index: 3;
+    }
+
+    .hair {
+      position: absolute;
+      top: -6px;
+      left: -3px;
+      right: -3px;
+      height: 28px;
+      background: var(--hair);
+      border-radius: 26px 26px 10px 10px;
+    }
+
+    .hair::after {
+      content: "";
+      position: absolute;
+      top: 14px;
+      left: 10px;
+      width: 24px;
+      height: 12px;
+      background: var(--hair);
+      border-radius: 0 0 12px 12px;
+      transform: rotate(-12deg);
+    }
+
+    .eyes {
+      position: absolute;
+      top: 31px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .eye {
+      width: 8px;
+      height: 9px;
+      background: #0f172a;
+      border-radius: 50%;
+      position: relative;
+    }
+
+    .eye::after {
+      content: "";
+      position: absolute;
+      top: 1px;
+      left: 2px;
+      width: 3px;
+      height: 3px;
+      background: #fff;
+      border-radius: 50%;
+    }
+
+    .mouth {
+      position: absolute;
+      bottom: 13px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 16px;
+      height: 7px;
+      border-radius: 0 0 10px 10px;
+      background: #991b1b;
+      border: 1.5px solid #7f1d1d;
+      transition: transform 0.08s ease, height 0.08s ease;
+    }
+
+    .boy.groove .mouth,
+    .boy.groove-right .mouth {
+      height: 10px;
+      width: 18px;
+    }
+
+    .boy-torso {
+      margin-top: -4px;
+      width: 86px;
+      height: 54px;
+      background: linear-gradient(180deg, var(--shirt), var(--shirt-dark));
+      border-radius: 18px 18px 10px 10px;
+      position: relative;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      z-index: 2;
+    }
+
+    /* Animated Boy Arms & Drumsticks */
+    .arm {
+      position: absolute;
+      top: 6px;
+      width: 44px;
+      height: 13px;
+      background: var(--skin);
+      border-radius: 999px;
+      border: 1.5px solid rgba(0, 0, 0, 0.2);
+      z-index: 4;
+      transition: transform 0.07s cubic-bezier(0.2, 1.35, 0.4, 1);
+    }
+
+    .arm.left {
+      left: -32px;
+      transform-origin: right center;
+      transform: rotate(-18deg);
+    }
+
+    .arm.right {
+      right: -32px;
+      transform-origin: left center;
+      transform: rotate(18deg);
+    }
+
+    .stick-held {
+      position: absolute;
+      width: 44px;
+      height: 5px;
+      background: linear-gradient(90deg, #d97706, #fef3c7);
+      border-radius: 999px;
+      top: 4px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .arm.left .stick-held {
+      right: 32px;
+      transform-origin: right center;
+      transform: rotate(-22deg);
+    }
+
+    .arm.right .stick-held {
+      left: 32px;
+      transform-origin: left center;
+      transform: rotate(22deg);
+    }
+
+    .boy.swing-left .arm.left {
+      transform: rotate(26deg);
+    }
+
+    .boy.swing-left .arm.left .stick-held {
+      transform: rotate(16deg);
+    }
+
+    .boy.swing-right .arm.right {
+      transform: rotate(-26deg);
+    }
+
+    .boy.swing-right .arm.right .stick-held {
+      transform: rotate(-16deg);
+    }
+
+    /* Full Drum Kit Layout */
+    .full-kit {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .kit-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .piece {
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 8px;
+      border-radius: 14px;
+      transition: transform 0.07s ease;
+    }
+
+    .piece.cymbal {
+      background: radial-gradient(ellipse at 50% 35%, var(--brass-bright), var(--brass) 65%, #854d0e 100%);
+      color: #1c1917;
+      border: 2px solid #fef08a;
+      border-radius: 999px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .piece.cymbal.hit {
+      animation: wobble 0.22s ease-out;
+    }
+
+    @keyframes wobble {
+      0% { transform: rotate(0deg) scale(0.96); }
+      35% { transform: rotate(-6deg) scale(1.02); }
+      70% { transform: rotate(4deg) scale(1); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+
+    .piece.drum {
+      background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 18%, var(--shell) 22%, var(--shell-dark) 100%);
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 7px 14px rgba(0, 0, 0, 0.55);
+    }
+
+    .piece.drum.kick {
+      background: radial-gradient(circle at 50% 40%, #f8fafc 0%, #cbd5e1 44%, var(--shell) 48%, var(--shell-dark) 100%);
+      border-width: 3px;
+    }
+
+    .piece.drum.hit {
+      transform: scale(0.94) translateY(2px);
+    }
+
+    .key-tag {
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.8);
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+
+    .piece-name {
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .piece.drum .piece-name {
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .banner {
+      width: 100%;
+      max-width: 920px;
+      text-align: center;
+      background: var(--panel);
+      padding: 10px 16px;
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .banner strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🥁 Boy Drummer — Full Drum Set</h1>
+    <div class="controls">
+      <div class="status-pill" id="statusPill">Free-Jam / Ready</div>
+      <div class="status-pill" id="timer">Time: 30s</div>
+      <button id="startBtn">Start 30s Beat</button>
+      <button id="pauseBtn" disabled>Pause (Space)</button>
+    </div>
+  </header>
+
+  <div class="stage-card">
+    <div class="top-bar">
+      <span>Keys: <strong>1</strong> Crash • <strong>2</strong> Ride • <strong>Q</strong> Hi-Hat • <strong>W</strong> Snare • <strong>E</strong> Rack Tom • <strong>S</strong> Bass Kick</span>
+      <span class="score-box">Score: <span id="score">0</span> | Streak: <span id="streak">0</span></span>
+    </div>
+
+    <div class="track" id="track">
+      <div class="lane" data-lane="0"></div>
+      <div class="lane" data-lane="1"></div>
+      <div class="lane" data-lane="2"></div>
+      <div class="lane" data-lane="3"></div>
+      <div class="lane" data-lane="4"></div>
+      <div class="lane" data-lane="5"></div>
+      <div class="hit-line"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="pause-overlay">PAUSED</div>
+    </div>
+
+    <div class="scene">
+      <!-- BOY DRUMMER -->
+      <div class="boy" id="boy">
+        <div class="boy-head">
+          <div class="hair"></div>
+          <div class="eyes">
+            <div class="eye"></div>
+            <div class="eye"></div>
+          </div>
+          <div class="mouth"></div>
+        </div>
+        <div class="boy-torso">
+          <div class="arm left" id="leftArm">
+            <div class="stick-held"></div>
+          </div>
+          <div class="arm right" id="rightArm">
+            <div class="stick-held"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FULL DRUM SET -->
+      <div class="full-kit">
+        <div class="kit-row">
+          <div class="piece cymbal" data-piece="0">
+            <span class="key-tag">1</span>
+            <span class="piece-name">Crash Cymbal</span>
+          </div>
+          <div class="piece cymbal" data-piece="1">
+            <span class="key-tag">2</span>
+            <span class="piece-name">Ride Cymbal</span>
+          </div>
+          <div class="piece cymbal" data-piece="2">
+            <span class="key-tag">Q</span>
+            <span class="piece-name">Hi-Hat</span>
+          </div>
+        </div>
+
+        <div class="kit-row">
+          <div class="piece drum" data-piece="3">
+            <span class="key-tag">W</span>
+            <span class="piece-name">Snare Drum</span>
+          </div>
+          <div class="piece drum" data-piece="4">
+            <span class="key-tag">E</span>
+            <span class="piece-name">Rack Tom</span>
+          </div>
+          <div class="piece drum kick" data-piece="5">
+            <span class="key-tag">S</span>
+            <span class="piece-name">Bass Kick</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="banner" id="banner">
+    Play any drum or cymbal to watch the boy swing his drumsticks, or press <strong>Space</strong> to <strong>Pause/Resume</strong>.
+  </div>
+
+  <script>
+    // --- Web Audio Full Drum Kit Synthesizer ---
+    // 0: Crash | 1: Ride | 2: Hi-Hat | 3: Snare | 4: Rack Tom | 5: Bass Kick
+    let audioCtx = null;
+    let noiseBuffer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const len = audioCtx.sampleRate * 1.2;
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playPiece(pieceIndex) {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+
+      if (pieceIndex === 0) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(3800, now);
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+        src.connect(hp).connect(gain).connect(audioCtx.destination);
+        src.start(now);
+        src.stop(now + 0.88);
+      } else if (pieceIndex === 1) {
+        const ping = audioCtx.createOscillator();
+        const pingGain = audioCtx.createGain();
+        ping.type = 'triangle';
+        ping.frequency.setValueAtTime(1480, now);
+        pingGain.gain.setValueAtTime(0.16, now);
+        pingGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        ping.connect(pingGain).connect(audioCtx.destination);
+        ping.start(now);
+        ping.stop(now + 0.26);
+
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(5200, now);
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        src.connect(hp).connect(gain).connect(audioCtx.destination);
+        src.start(now);
+        src.stop(now + 0.46);
+      } else if (pieceIndex === 2) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(7000, now);
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        src.connect(hp).connect(gain).connect(audioCtx.destination);
+        src.start(now);
+        src.stop(now + 0.07);
+      } else if (pieceIndex === 3) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1750, now);
+        bp.Q.setValueAtTime(0.85, now);
+        const nGain = audioCtx.createGain();
+        nGain.gain.setValueAtTime(0.55, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        src.connect(bp).connect(nGain).connect(audioCtx.destination);
+        src.start(now);
+        src.stop(now + 0.17);
+
+        const osc = audioCtx.createOscillator();
+        const oGain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(195, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.08);
+        oGain.gain.setValueAtTime(0.38, now);
+        oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(oGain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else if (pieceIndex === 4) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(230, now);
+        osc.frequency.exponentialRampToValueAtTime(92, now + 0.22);
+        gain.gain.setValueAtTime(0.72, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } else {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.18);
+        gain.gain.setValueAtTime(1.0, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+    }
+
+    const keyMap = { '1': 0, '2': 1, 'q': 2, 'w': 3, 'e': 4, 's': 5 };
+
+    const state = {
+      running: false,
+      paused: false,
+      timeLeft: 30,
+      score: 0,
+      streak: 0,
+      notes: [],
+      useLeftHand: true,
+    };
+
+    const boyEl = document.getElementById('boy');
+    const trackEl = document.getElementById('track');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const statusPill = document.getElementById('statusPill');
+    const timerEl = document.getElementById('timer');
+    const feedbackEl = document.getElementById('feedback');
+    const bannerEl = document.getElementById('banner');
+
+    function updateHud() {
+      document.getElementById('score').textContent = state.score;
+      document.getElementById('streak').textContent = state.streak;
+      timerEl.textContent = `Time: ${state.timeLeft}s`;
+    }
+
+    function setPauseVisual(isPaused) {
+      trackEl.classList.toggle('is-paused', isPaused);
+      statusPill.classList.toggle('paused', isPaused);
+      if (!state.running) {
+        statusPill.textContent = 'Free-Jam / Ready';
+      } else if (isPaused) {
+        statusPill.textContent = 'Paused';
+        pauseBtn.textContent = 'Resume (Space)';
+      } else {
+        statusPill.textContent = 'Beat Live';
+        pauseBtn.textContent = 'Pause (Space)';
+      }
+    }
+
+    function togglePause() {
+      if (!state.running) return;
+      state.paused = !state.paused;
+      setPauseVisual(state.paused);
+      bannerEl.innerHTML = state.paused
+        ? '<strong>Paused.</strong> Press <strong>Space</strong> or click <strong>Resume</strong> to continue.'
+        : '<strong>Beat Resumed!</strong> Keep the boy drumming on time!';
+    }
+
+    function animateBoyAndPiece(pieceIndex) {
+      const pieceEl = document.querySelector(`.piece[data-piece="${pieceIndex}"]`);
+      if (pieceEl) {
+        pieceEl.classList.remove('hit');
+        void pieceEl.offsetWidth;
+        pieceEl.classList.add('hit');
+        clearTimeout(pieceEl._t);
+        pieceEl._t = setTimeout(() => pieceEl.classList.remove('hit'), 150);
+      }
+
+      const leftSwing = pieceIndex <= 2 ? true : (pieceIndex === 3 ? true : (pieceIndex === 4 ? false : state.useLeftHand));
+      state.useLeftHand = !state.useLeftHand;
+
+      boyEl.classList.remove('swing-left', 'swing-right', 'groove', 'groove-right');
+      void boyEl.offsetWidth;
+      boyEl.classList.add(leftSwing ? 'swing-left' : 'swing-right');
+      boyEl.classList.add(leftSwing ? 'groove' : 'groove-right');
+
+      clearTimeout(boyEl._t);
+      boyEl._t = setTimeout(() => {
+        boyEl.classList.remove('swing-left', 'swing-right', 'groove', 'groove-right');
+      }, 140);
+    }
+
+    function showFeedback(text, color) {
+      feedbackEl.textContent = text;
+      feedbackEl.style.color = color;
+      feedbackEl.style.opacity = '1';
+      clearTimeout(feedbackEl._t);
+      feedbackEl._t = setTimeout(() => { feedbackEl.style.opacity = '0'; }, 350);
+    }
+
+    function spawnNote() {
+      if (!state.running || state.paused) return;
+      const lane = Math.floor(Math.random() * 6);
+      const laneEl = trackEl.querySelector(`.lane[data-lane="${lane}"]`);
+      const noteEl = document.createElement('div');
+      noteEl.className = 'note';
+      noteEl.style.top = '-16px';
+      laneEl.appendChild(noteEl);
+      state.notes.push({ lane, y: -16, el: noteEl, hit: false });
+    }
+
+    function triggerPiece(pieceIndex) {
+      playPiece(pieceIndex);
+      animateBoyAndPiece(pieceIndex);
+
+      if (!state.running || state.paused) return;
+
+      const targetY = 96;
+      let best = null;
+      let bestDist = Infinity;
+
+      for (const n of state.notes) {
+        if (!n.hit && n.lane === pieceIndex) {
+          const d = Math.abs(n.y - targetY);
+          if (d < bestDist) {
+            bestDist = d;
+            best = n;
+          }
+        }
+      }
+
+      if (best && bestDist <= 34) {
+        best.hit = true;
+        best.el.remove();
+        state.streak += 1;
+        const pts = (bestDist <= 14 ? 100 : 50) + Math.min(state.streak * 5, 50);
+        state.score += pts;
+        showFeedback(bestDist <= 14 ? `PERFECT +${pts}` : `GOOD +${pts}`, bestDist <= 14 ? '#4ade80' : '#facc15');
+        updateHud();
+      }
+    }
+
+    function clearNotes() {
+      state.notes.forEach((n) => n.el.remove());
+      state.notes = [];
+    }
+
+    function startBeat() {
+      clearNotes();
+      state.running = true;
+      state.paused = false;
+      state.timeLeft = 30;
+      state.score = 0;
+      state.streak = 0;
+      updateHud();
+      startBtn.disabled = true;
+      pauseBtn.disabled = false;
+      setPauseVisual(false);
+      bannerEl.innerHTML = '<strong>30s Beat Live!</strong> Hit matching lanes on the line • <strong>Space</strong> to Pause.';
+      spawnNote();
+    }
+
+    function endBeat() {
+      state.running = false;
+      state.paused = false;
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+      pauseBtn.textContent = 'Pause (Space)';
+      setPauseVisual(false);
+      bannerEl.innerHTML = `🎉 <strong>Beat Finished!</strong> Final Score: <strong>${state.score}</strong> — Click <strong>Start 30s Beat</strong> to play again.`;
+    }
+
+    let lastTime = performance.now();
+    let spawnAccum = 0;
+    let secondAccum = 0;
+
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (state.running && !state.paused) {
+        spawnAccum += dt;
+        secondAccum += dt;
+
+        if (spawnAccum >= 0.72) {
+          spawnAccum = 0;
+          spawnNote();
+        }
+
+        if (secondAccum >= 1) {
+          secondAccum -= 1;
+          state.timeLeft -= 1;
+          updateHud();
+          if (state.timeLeft <= 0) endBeat();
+        }
+
+        const speed = 135;
+        for (let i = state.notes.length - 1; i >= 0; i--) {
+          const n = state.notes[i];
+          if (n.hit) {
+            state.notes.splice(i, 1);
+            continue;
+          }
+          n.y += speed * dt;
+          n.el.style.top = `${n.y}px`;
+
+          if (n.y > 130) {
+            n.el.remove();
+            state.notes.splice(i, 1);
+            state.streak = 0;
+            showFeedback('MISS', '#f87171');
+            updateHud();
+          }
+        }
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.addEventListener('click', startBeat);
+    pauseBtn.addEventListener('click', togglePause);
+
+    document.querySelectorAll('.piece').forEach((piece) => {
+      piece.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        triggerPiece(Number(piece.dataset.piece));
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) togglePause();
+        return;
+      }
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (k in keyMap) {
+        triggerPiece(keyMap[k]);
+      }
+    });
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
